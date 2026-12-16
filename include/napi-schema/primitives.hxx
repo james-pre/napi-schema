@@ -9,7 +9,7 @@ namespace schema {
 class BooleanSchema : public Schema<BooleanSchema, bool> {
   public:
 	bool parseValue(const Napi::Value &value, const ParseContext &context) const {
-		if (coerce_)
+		if (coerced)
 			return value.ToBoolean().Value();
 
 		if (!value.IsBoolean())
@@ -18,20 +18,19 @@ class BooleanSchema : public Schema<BooleanSchema, bool> {
 		return value.As<Napi::Boolean>().Value();
 	}
 
-	BooleanSchema coerce() const {
+	constexpr BooleanSchema coerce() const {
 		auto copy = *this;
-		copy.coerce_ = true;
+		copy.coerced = true;
 		return copy;
 	}
 
-  private:
-	bool coerce_ = false;
+	bool coerced = false;
 };
 
 class StringSchema : public Schema<StringSchema, std::string> {
   public:
 	std::string parseValue(const Napi::Value &value, const ParseContext &context) const {
-		if (coerce_)
+		if (coerced)
 			return value.ToString().Utf8Value();
 
 		if (!value.IsString())
@@ -40,20 +39,19 @@ class StringSchema : public Schema<StringSchema, std::string> {
 		return value.As<Napi::String>().Utf8Value();
 	}
 
-	StringSchema coerce() const {
+	constexpr StringSchema coerce() const {
 		auto copy = *this;
-		copy.coerce_ = true;
+		copy.coerced = true;
 		return copy;
 	}
 
-  private:
-	bool coerce_ = false;
+	bool coerced = false;
 };
 
 class NumberSchema : public Schema<NumberSchema, double> {
   public:
 	double parseValue(const Napi::Value &value, const ParseContext &context) const {
-		if (coerce_)
+		if (coerced)
 			return value.ToNumber().DoubleValue();
 
 		if (!value.IsNumber())
@@ -62,14 +60,13 @@ class NumberSchema : public Schema<NumberSchema, double> {
 		return value.As<Napi::Number>().DoubleValue();
 	}
 
-	NumberSchema coerce() const {
+	constexpr NumberSchema coerce() const {
 		auto copy = *this;
-		copy.coerce_ = true;
+		copy.coerced = true;
 		return copy;
 	}
 
-  private:
-	bool coerce_ = false;
+	bool coerced = false;
 };
 
 class BigIntSchema : public Schema<BigIntSchema, std::uint64_t> {
@@ -105,27 +102,27 @@ class ValueSchema : public Schema<ValueSchema, Napi::Value> {
 	}
 };
 
-inline BooleanSchema boolean() {
+constexpr BooleanSchema boolean() {
 	return BooleanSchema{};
 }
 
-inline StringSchema string() {
+constexpr StringSchema string() {
 	return StringSchema{};
 }
 
-inline NumberSchema number() {
+constexpr NumberSchema number() {
 	return NumberSchema{};
 }
 
-inline BigIntSchema bigint() {
+constexpr BigIntSchema bigint() {
 	return BigIntSchema{};
 }
 
-inline FunctionSchema function() {
+constexpr FunctionSchema function() {
 	return FunctionSchema{};
 }
 
-inline ValueSchema js_value() {
+constexpr ValueSchema js_value() {
 	return ValueSchema{};
 }
 } // namespace schema

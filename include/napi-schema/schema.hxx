@@ -30,36 +30,23 @@ template <typename Derived, typename Result> class Schema {
 	using result_type = Result;
 
 	Result parse(const Napi::Value &value) const {
-		return derived().parseValue(value, ParseContext{path_});
+		return derived().parseValue(value, ParseContext{});
 	}
 
 	Result parseAt(const Napi::Value &value, const ParseContext &context) const {
 		return derived().parseValue(value, context);
 	}
 
-	Derived withPath(std::string path) const {
-		auto copy = derived();
-		copy.path_ = std::move(path);
-		return copy;
-	}
-
-	const std::string &path() const {
-		return path_;
-	}
-
-	OptionalSchema<Derived> optional() const {
+	constexpr OptionalSchema<Derived> optional() const {
 		return OptionalSchema<Derived>(derived());
 	}
 
-	template <typename DefaultValue> DefaultSchema<Derived> defaultTo(DefaultValue &&value) const {
+	template <typename DefaultValue> constexpr DefaultSchema<Derived> defaultTo(DefaultValue &&value) const {
 		return DefaultSchema<Derived>(derived(), Result(std::forward<DefaultValue>(value)));
 	}
 
-  protected:
-	std::string path_ = "$";
-
   private:
-	const Derived &derived() const {
+	constexpr const Derived &derived() const {
 		return static_cast<const Derived &>(*this);
 	}
 };
@@ -71,24 +58,23 @@ class OptionalSchema : public Schema<OptionalSchema<InnerSchema>, std::optional<
 	using inner_type = typename InnerSchema::result_type;
 	using result_type = std::optional<inner_type>;
 
-	explicit OptionalSchema(InnerSchema inner) : inner_(std::move(inner)) {
+	explicit constexpr OptionalSchema(InnerSchema inner) : inner(std::move(inner)) {
 	}
 
 	result_type parseValue(const Napi::Value &value, const ParseContext &context) const {
 		if (value.IsUndefined() || value.IsNull())
 			return std::nullopt;
 
-		return inner_.parseAt(value, context);
+		return inner.parseAt(value, context);
 	}
 
-	auto coerce() const
+	constexpr auto coerce() const
 		requires detail::CoercibleSchema<InnerSchema>
 	{
-		return OptionalSchema<decltype(inner_.coerce())>(inner_.coerce());
+		return OptionalSchema<decltype(inner.coerce())>(inner.coerce());
 	}
 
-  private:
-	InnerSchema inner_;
+	InnerSchema inner;
 };
 
 template <typename InnerSchema>
@@ -97,25 +83,25 @@ class DefaultSchema : public Schema<DefaultSchema<InnerSchema>, typename InnerSc
 	using inner_schema_type = InnerSchema;
 	using result_type = typename InnerSchema::result_type;
 
-	DefaultSchema(InnerSchema inner, result_type fallback) : inner_(std::move(inner)), fallback_(std::move(fallback)) {
+	constexpr DefaultSchema(InnerSchema inner, result_type fallback)
+		: inner(std::move(inner)), fallback(std::move(fallback)) {
 	}
 
 	result_type parseValue(const Napi::Value &value, const ParseContext &context) const {
 		if (value.IsUndefined() || value.IsNull())
-			return fallback_;
+			return fallback;
 
-		return inner_.parseAt(value, context);
+		return inner.parseAt(value, context);
 	}
 
-	auto coerce() const
+	constexpr auto coerce() const
 		requires detail::CoercibleSchema<InnerSchema>
 	{
-		auto coerced = inner_.coerce();
-		return DefaultSchema<decltype(coerced)>(std::move(coerced), fallback_);
+		auto coerced = inner.coerce();
+		return DefaultSchema<decltype(coerced)>(std::move(coerced), fallback);
 	}
 
-  private:
-	InnerSchema inner_;
-	result_type fallback_;
+	InnerSchema inner;
+	result_type fallback;
 };
 } // namespace schema

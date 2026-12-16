@@ -14,18 +14,17 @@ class LazySchema
 	using schema_type = std::remove_cvref_t<std::invoke_result_t<Getter>>;
 	using result_type = typename schema_type::result_type;
 
-	explicit LazySchema(Getter getter) : getter_(std::move(getter)) {
+	explicit constexpr LazySchema(Getter getter) : getter(std::move(getter)) {
 	}
 
 	result_type parseValue(const Napi::Value &value, const ParseContext &context) const {
-		return std::invoke(getter_).parseAt(value, context);
+		return std::invoke(getter).parseAt(value, context);
 	}
 
-  private:
-	Getter getter_;
+	Getter getter;
 };
 
-template <typename Getter> LazySchema<std::decay_t<Getter>> lazy(Getter getter) {
+template <typename Getter> constexpr LazySchema<std::decay_t<Getter>> lazy(Getter getter) {
 	return LazySchema<std::decay_t<Getter>>(std::move(getter));
 }
 } // namespace schema

@@ -45,3 +45,23 @@ Napi::Value Clone(const Napi::CallbackInfo &args)
 Each schema type also has its own header under `napi-schema/`, such as `<napi-schema/object.hxx>`.
 
 Parse errors are thrown as a JS `TypeError` naming the path of the offending value, such as `$.waddleSpeed must be a number, got string`.
+
+## Annotations
+
+With C++26 reflection (GCC 16 with `-std=c++26 -freflection`), schemas can be declared as annotations on the struct itself:
+
+```cpp
+struct [[=schema::object().loose()]] DuckOptions
+{
+	[[=schema::boolean().defaultTo(false)]] bool canQuack;
+	[[=schema::number().optional()]] std::optional<double> waddleSpeed;
+	[[=schema::string()]] std::string cmp = "eq";
+	[[=schema::array(schema::object<DuckOptions>()).optional()]] std::optional<std::vector<DuckOptions>> ducklings;
+};
+
+DuckOptions options = schema::parse<DuckOptions>(args[1]);
+```
+
+Only annotated members are parsed, using the member's name as the key. A missing value keeps the member's default member initializer if it has one. The struct annotation is optional and sets the defaults for `schema::object<T>()`, which can be overridden with `.coerce()`, `.strict()` and `.loose()`.
+
+Annotation values must be structural types, so `defaultTo` only works with values such as numbers and booleans; use a default member initializer for strings and containers.

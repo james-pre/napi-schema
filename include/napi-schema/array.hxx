@@ -15,7 +15,7 @@ class ArraySchema : public Schema<ArraySchema<InnerSchema>, std::vector<typename
 	using value_type = typename InnerSchema::result_type;
 	using result_type = std::vector<value_type>;
 
-	explicit ArraySchema(InnerSchema inner) : inner_(std::move(inner)) {
+	explicit constexpr ArraySchema(InnerSchema inner) : inner(std::move(inner)) {
 	}
 
 	result_type parseValue(const Napi::Value &value, const ParseContext &context) const {
@@ -28,16 +28,15 @@ class ArraySchema : public Schema<ArraySchema<InnerSchema>, std::vector<typename
 		result.reserve(array.Length());
 
 		for (std::uint32_t i = 0; i < array.Length(); ++i)
-			result.push_back(inner_.parseAt(array.Get(i), context.index(i)));
+			result.push_back(inner.parseAt(array.Get(i), context.index(i)));
 
 		return result;
 	}
 
-  private:
-	InnerSchema inner_;
+	InnerSchema inner;
 };
 
-template <typename InnerSchema> ArraySchema<std::decay_t<InnerSchema>> array(InnerSchema inner) {
+template <typename InnerSchema> constexpr ArraySchema<std::decay_t<InnerSchema>> array(InnerSchema inner) {
 	return ArraySchema<std::decay_t<InnerSchema>>(std::move(inner));
 }
 } // namespace schema

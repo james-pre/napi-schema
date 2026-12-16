@@ -7,3 +7,4 @@
 #include "napi-schema/object.hxx"
 #include "napi-schema/variant.hxx"
 #include "napi-schema/lazy.hxx"
+#include "napi-schema/reflect.hxx"

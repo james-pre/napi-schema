@@ -61,30 +61,29 @@ template <typename Owner, typename Member, Member Owner::*MemberPointer> struct 
 class NativeObjectSchema : public Schema<NativeObjectSchema, Napi::Object> {
   public:
 	Napi::Object parseValue(const Napi::Value &value, const ParseContext &context) const {
-		return detail::objectFromValue(value, context, coerce_, plainOnly_);
+		return detail::objectFromValue(value, context, coerced, plainOnly);
 	}
 
-	NativeObjectSchema coerce() const {
+	constexpr NativeObjectSchema coerce() const {
 		auto copy = *this;
-		copy.coerce_ = true;
+		copy.coerced = true;
 		return copy;
 	}
 
-	NativeObjectSchema strict() const {
+	constexpr NativeObjectSchema strict() const {
 		auto copy = *this;
-		copy.plainOnly_ = true;
+		copy.plainOnly = true;
 		return copy;
 	}
 
-	NativeObjectSchema loose() const {
+	constexpr NativeObjectSchema loose() const {
 		auto copy = *this;
-		copy.plainOnly_ = false;
+		copy.plainOnly = false;
 		return copy;
 	}
 
-  private:
-	bool coerce_ = false;
-	bool plainOnly_ = true;
+	bool coerced = false;
+	bool plainOnly = true;
 };
 
 template <typename Owner> class Field {
@@ -188,7 +187,7 @@ template <auto MemberPointer, typename InnerSchema> auto field(std::string name,
 	return Field<Owner>(std::move(name), std::move(apply));
 }
 
-inline NativeObjectSchema object() {
+constexpr NativeObjectSchema js_object() {
 	return NativeObjectSchema{};
 }
 

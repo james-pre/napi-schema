@@ -4,19 +4,43 @@
 
 #include <cstddef>
 #include <string>
-#include <tuple>
 #include <type_traits>
 #include <utility>
 #include <variant>
 #include <vector>
 
 namespace schema {
+namespace detail {
+template <typename... Schemas> struct SchemaList {};
+
+template <typename Head, typename... Tail> struct SchemaList<Head, Tail...> {
+	Head head;
+	SchemaList<Tail...> tail;
+};
+
+constexpr SchemaList<> makeSchemaList() {
+	return {};
+}
+
+template <typename Head, typename... Tail> constexpr SchemaList<Head, Tail...> makeSchemaList(Head head, Tail... tail) {
+	return {std::move(head), makeSchemaList(std::move(tail)...)};
+}
+
+template <std::size_t Index, typename Head, typename... Tail>
+constexpr const auto &schemaAt(const SchemaList<Head, Tail...> &list) {
+	if constexpr (Index == 0)
+		return list.head;
+	else
+		return schemaAt<Index - 1>(list.tail);
+}
+} // namespace detail
+
 template <typename... Schemas>
 class VariantSchema : public Schema<VariantSchema<Schemas...>, std::variant<typename Schemas::result_type...>> {
   public:
 	using result_type = std::variant<typename Schemas::result_type...>;
 
-	explicit VariantSchema(Schemas... schemas) : schemas_(std::move(schemas)...) {
+	explicit constexpr VariantSchema(Schemas... schemas) : alternatives(detail::makeSchemaList(std::move(schemas)...)) {
 		static_assert(sizeof...(Schemas) > 0, "schema::variant() requires at least one schema");
 	}
 
@@ -46,7 +70,7 @@ class VariantSchema : public Schema<VariantSchema<Schemas...>, std::variant<type
 
 			detail::fail(value.Env(), context, message);
 		} else {
-			const auto &schema = std::get<Index>(schemas_);
+			const auto &schema = detail::schemaAt<Index>(alternatives);
 
 			try {
 				using Parsed = typename std::decay_t<decltype(schema)>::result_type;
@@ -58,10 +82,11 @@ class VariantSchema : public Schema<VariantSchema<Schemas...>, std::variant<type
 		}
 	}
 
-	std::tuple<Schemas...> schemas_;
+  public:
+	detail::SchemaList<Schemas...> alternatives;
 };
 
-template <typename... Schemas> VariantSchema<std::decay_t<Schemas>...> variant(Schemas... schemas) {
+template <typename... Schemas> constexpr VariantSchema<std::decay_t<Schemas>...> variant(Schemas... schemas) {
 	return VariantSchema<std::decay_t<Schemas>...>(std::move(schemas)...);
 }
 } // namespace schema
