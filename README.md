@@ -32,7 +32,7 @@ struct DuckOptions
 
 static const auto DuckOptionsSchema = schema::object<DuckOptions>({
 	schema::field<&DuckOptions::canQuack>("canQuack", schema::boolean().defaultTo(false)),
-	schema::field<&DuckOptions::branch>("waddleSpeed", schema::number().optional()),
+	schema::field<&DuckOptions::waddleSpeed>("waddleSpeed", schema::number().optional()),
 });
 
 Napi::Value Clone(const Napi::CallbackInfo &args)
@@ -41,5 +41,7 @@ Napi::Value Clone(const Napi::CallbackInfo &args)
 	// ...
 }
 ```
+
+Each schema type also has its own header under `napi-schema/`, such as `<napi-schema/object.hxx>`.
 
 Parse errors are thrown as a JS `TypeError` naming the path of the offending value, such as `$.waddleSpeed must be a number, got string`.
