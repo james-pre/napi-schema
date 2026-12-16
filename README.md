@@ -28,11 +28,13 @@ struct DuckOptions
 {
 	bool canQuack;
 	std::optional<double> waddleSpeed;
+	std::variant<std::string, std::vector<std::string>> name;
 };
 
 static const auto DuckOptionsSchema = schema::object<DuckOptions>({
 	schema::field<&DuckOptions::canQuack>("canQuack", schema::boolean().defaultTo(false)),
 	schema::field<&DuckOptions::waddleSpeed>("waddleSpeed", schema::number().optional()),
+	schema::field<&DuckOptions::name>("name", schema::variant(schema::string(), schema::array(schema::string()))),
 });
 
 Napi::Value Clone(const Napi::CallbackInfo &args)
@@ -55,6 +57,7 @@ struct [[=schema::object().loose()]] DuckOptions
 {
 	[[=schema::boolean().defaultTo(false)]] bool canQuack;
 	[[=schema::number().optional()]] std::optional<double> waddleSpeed;
+	[[=schema::variant(schema::string(), schema::array(schema::string()))]] std::variant<std::string, std::vector<std::string>> name;
 	[[=schema::string()]] std::string cmp = "eq";
 	[[=schema::array(schema::object<DuckOptions>()).optional()]] std::optional<std::vector<DuckOptions>> ducklings;
 };
@@ -65,3 +68,5 @@ DuckOptions options = schema::parse<DuckOptions>(args[1]);
 Only annotated members are parsed, using the member's name as the key. A missing value keeps the member's default member initializer if it has one. The struct annotation is optional and sets the defaults for `schema::object<T>()`, which can be overridden with `.coerce()`, `.strict()` and `.loose()`.
 
 Annotation values must be structural types, so `defaultTo` only works with values such as numbers and booleans; use a default member initializer for strings and containers.
+
+Errors from `schema::parse<T>` and `schema::object<T>().parse` start with the struct's name instead of `$`, such as `DuckOptions.waddleSpeed must be a number, got string`.

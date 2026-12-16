@@ -170,6 +170,13 @@ template <typename T> class ReflectedObjectSchema : public Schema<ReflectedObjec
 		return result;
 	}
 
+	constexpr std::string_view rootPath() const {
+		if constexpr (std::meta::has_identifier(^^T))
+			return std::meta::identifier_of(^^T);
+		else
+			return "$";
+	}
+
 	constexpr ReflectedObjectSchema coerce() const {
 		auto copy = *this;
 		copy.coerced = detail::Setting::on;

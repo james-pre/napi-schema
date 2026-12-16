@@ -4,6 +4,7 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <utility>
 
@@ -30,7 +31,14 @@ template <typename Derived, typename Result> class Schema {
 	using result_type = Result;
 
 	Result parse(const Napi::Value &value) const {
-		return derived().parseValue(value, ParseContext{});
+		return derived().parseValue(value, ParseContext{std::string(derived().rootPath())});
+	}
+
+	/**
+	 * The path `parse` reports errors relative to.
+	 */
+	constexpr std::string_view rootPath() const {
+		return "$";
 	}
 
 	Result parseAt(const Napi::Value &value, const ParseContext &context) const {
@@ -74,6 +82,10 @@ class OptionalSchema : public Schema<OptionalSchema<InnerSchema>, std::optional<
 		return OptionalSchema<decltype(inner.coerce())>(inner.coerce());
 	}
 
+	constexpr std::string_view rootPath() const {
+		return inner.rootPath();
+	}
+
 	InnerSchema inner;
 };
 
@@ -99,6 +111,10 @@ class DefaultSchema : public Schema<DefaultSchema<InnerSchema>, typename InnerSc
 	{
 		auto coerced = inner.coerce();
 		return DefaultSchema<decltype(coerced)>(std::move(coerced), fallback);
+	}
+
+	constexpr std::string_view rootPath() const {
+		return inner.rootPath();
 	}
 
 	InnerSchema inner;
