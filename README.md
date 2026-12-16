@@ -42,4 +42,4 @@ Napi::Value Clone(const Napi::CallbackInfo &args)
 }
 ```
 
-Parse errors are thrown as a JS `TypeError` naming the path of the offending value, such as `$.branch must be a string, got number`.
+Parse errors are thrown as a JS `TypeError` naming the path of the offending value, such as `$.waddleSpeed must be a number, got string`.
