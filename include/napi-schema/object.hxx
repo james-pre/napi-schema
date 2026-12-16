@@ -187,7 +187,9 @@ namespace schema
 		using SchemaT = std::decay_t<InnerSchema>;
 		using Parsed = typename SchemaT::result_type;
 
-		static_assert(std::is_assignable_v<Member &, Parsed>, "schema::field member type is not assignable from the schema result type");
+		static_assert(
+			std::is_convertible_v<Parsed, Member> && std::is_assignable_v<Member &, Parsed>,
+			"schema::field member type is not assignable from the schema result type");
 
 		auto apply = [name, inner = SchemaT(std::move(inner))](Owner &owner, const Napi::Object &object, const ParseContext &context)
 		{
