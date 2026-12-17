@@ -2,6 +2,7 @@
 
 #include "context.hxx"
 
+#include <cstddef>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -14,12 +15,6 @@ template <typename InnerSchema> class OptionalSchema;
 template <typename InnerSchema> class DefaultSchema;
 
 namespace detail {
-template <typename SchemaT> struct AcceptsMissing : std::false_type {};
-
-template <typename InnerSchema> struct AcceptsMissing<OptionalSchema<InnerSchema>> : std::true_type {};
-
-template <typename InnerSchema> struct AcceptsMissing<DefaultSchema<InnerSchema>> : std::true_type {};
-
 template <typename SchemaT>
 concept CoercibleSchema = requires(const SchemaT &schema) {
 	{ schema.coerce() };
@@ -43,6 +38,13 @@ template <typename Derived, typename Result> class Schema {
 
 	Result parseAt(const Napi::Value &value, const ParseContext &context) const {
 		return derived().parseValue(value, context);
+	}
+
+	/**
+	 * Whether an object field using this schema may be absent.
+	 */
+	constexpr bool acceptsMissing() const {
+		return false;
 	}
 
 	constexpr OptionalSchema<Derived> optional() const {
@@ -82,6 +84,10 @@ class OptionalSchema : public Schema<OptionalSchema<InnerSchema>, std::optional<
 		return OptionalSchema<decltype(inner.coerce())>(inner.coerce());
 	}
 
+	constexpr bool acceptsMissing() const {
+		return true;
+	}
+
 	constexpr std::string_view rootPath() const {
 		return inner.rootPath();
 	}
@@ -113,6 +119,10 @@ class DefaultSchema : public Schema<DefaultSchema<InnerSchema>, typename InnerSc
 		return DefaultSchema<decltype(coerced)>(std::move(coerced), fallback);
 	}
 
+	constexpr bool acceptsMissing() const {
+		return true;
+	}
+
 	constexpr std::string_view rootPath() const {
 		return inner.rootPath();
 	}
@@ -120,4 +130,24 @@ class DefaultSchema : public Schema<DefaultSchema<InnerSchema>, typename InnerSc
 	InnerSchema inner;
 	result_type fallback;
 };
+/**
+ * Parses the positional argument at `index`, reporting errors under `name`.
+ */
+template <typename SchemaT>
+typename SchemaT::result_type argument(
+	const Napi::CallbackInfo &info,
+	std::size_t index,
+	std::string name,
+	const SchemaT &schema
+) {
+	return schema.parseAt(info[index], ParseContext{std::move(name)});
+}
+
+/**
+ * Parses the positional argument at `index`, reporting errors under the schema's root path.
+ */
+template <typename SchemaT>
+typename SchemaT::result_type argument(const Napi::CallbackInfo &info, std::size_t index, const SchemaT &schema) {
+	return schema.parse(info[index]);
+}
 } // namespace schema

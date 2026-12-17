@@ -178,7 +178,7 @@ template <auto MemberPointer, typename InnerSchema> auto field(std::string name,
 		ParseContext fieldContext = context.child(name);
 		Napi::Value value = object.Get(name);
 
-		if (value.IsUndefined() && !detail::AcceptsMissing<SchemaT>::value)
+		if (value.IsUndefined() && !inner.acceptsMissing())
 			detail::fail(object.Env(), fieldContext, "is required");
 
 		owner.*MemberPointer = inner.parseAt(value, fieldContext);

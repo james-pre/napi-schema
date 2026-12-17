@@ -48,6 +48,71 @@ Each schema type also has its own header under `napi-schema/`, such as `<napi-sc
 
 Parse errors are thrown as a JS `TypeError` naming the path of the offending value, such as `$.waddleSpeed must be a number, got string`.
 
+## Schemas
+
+| Schema | Result | Accepts |
+| --- | --- | --- |
+| `boolean()` | `bool` | a boolean |
+| `string()` | `std::string` | a string |
+| `number()` | `double` | a number |
+| `integer<T>()` | `T`, default `std::int64_t` | an integer number within `.min()` and `.max()` |
+| `bigint()` | `std::uint64_t` | a bigint |
+| `date()` | `std::chrono::sys_time<std::chrono::milliseconds>` | a valid `Date` or number of milliseconds |
+| `instant()`, `plainDate()`, ... | `std::chrono` types | Temporal values, see [Temporal](#temporal) |
+| `enumeration(choice("name", value), ...)` | the values' type, or `T` with `enumeration<T>` | one of the names |
+| `function()` | `Napi::Function` | a function |
+| `js_object()` | `Napi::Object` | an object |
+| `js_value()` | `Napi::Value` | anything |
+| `array(schema)` | `std::vector` | an array |
+| `variant(schemas...)` | `std::variant` | a value matching any of the schemas, tried in order |
+| `object<T>({fields...})` | `T` | an object with the fields |
+| `lazy(getter)` | the getter's schema's result | what the getter's schema accepts, for recursive schemas |
+
+`.optional()` and `.defaultTo(value)` accept `undefined` and `null`. `.coerce()` converts values using JS conversions where supported.
+
+```cpp
+schema::enumeration(schema::choice("soft", GIT_RESET_SOFT), schema::choice("mixed", GIT_RESET_MIXED))
+// $ must be one of 'soft', 'mixed', got 'keep'
+
+schema::integer<unsigned>().max(100)
+// $ must be an integer between 0 and 100, got 1.5
+```
+
+Positional arguments are parsed with `schema::argument`, which reports errors under the given name:
+
+```cpp
+std::string spec = schema::argument(info, 0, "spec", schema::string());
+std::string target = schema::argument(info, 1, "target", schema::string().defaultTo("HEAD"));
+// spec must be a string, got number
+```
+
+## Temporal
+
+Temporal schemas parse anything the Temporal class's `from` accepts, such as RFC 9557 strings, Temporal objects and property bags, then convert it to a `std::chrono` type. Dates in other calendars are converted to the ISO 8601 calendar.
+
+| Schema | Result |
+| --- | --- |
+| `instant()` | `std::chrono::sys_time<std::chrono::nanoseconds>`, also accepting a `Date` |
+| `zonedDateTime()` | `schema::temporal::ZonedTime`, with the instant, UTC offset and time zone |
+| `plainDate()` | `std::chrono::year_month_day` |
+| `plainDateTime()` | `std::chrono::local_time<std::chrono::nanoseconds>` |
+| `plainTime()` | `std::chrono::hh_mm_ss<std::chrono::nanoseconds>` |
+| `plainYearMonth()` | `std::chrono::year_month`, in the ISO 8601 calendar only |
+| `duration()` | `std::chrono::nanoseconds` |
+
+Values outside what the result type can hold are rejected, such as instants outside 1677 to 2262.
+
+Each schema has `min`, `max`, `before`, `after` and `equals` checks, compared with the Temporal class's `compare`. `duration()` has `lt` and `gt` in place of `before` and `after`. Durations with years, months or weeks need a starting point to compare or convert:
+
+```cpp
+schema::plainDate().min("2026-01-01").before("2027-01-01")
+// $ must be at or after 2026-01-01, got 2025-12-31
+
+schema::duration().relativeTo("2026-01-01").max("P1M")
+```
+
+Temporal is available globally in Node.js 26 and later. In other runtimes, load a polyfill before parsing.
+
 ## Annotations
 
 With C++26 reflection (GCC 16 with `-std=c++26 -freflection`), schemas can be declared as annotations on the struct itself:
@@ -70,3 +135,14 @@ Only annotated members are parsed, using the member's name as the key. A missing
 Annotation values must be structural types, so `defaultTo` only works with values such as numbers and booleans; use a default member initializer for strings and containers.
 
 Errors from `schema::parse<T>` and `schema::object<T>().parse` start with the struct's name instead of `$`, such as `DuckOptions.waddleSpeed must be a number, got string`.
+
+`.orEmpty()`, on `schema::object<T>()` or the struct annotation, parses `undefined` and `null` as an empty object so the member defaults still apply, which suits optional options arguments:
+
+```cpp
+struct [[=schema::object().orEmpty()]] LogOptions
+{
+	[[=schema::boolean().defaultTo(true)]] bool decorate;
+};
+
+LogOptions options = schema::argument(info, 1, schema::object<LogOptions>());
+```

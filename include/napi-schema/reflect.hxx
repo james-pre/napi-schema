@@ -19,6 +19,7 @@ namespace schema {
 struct ObjectOptions {
 	bool coerced = false;
 	bool allowUnknown = false;
+	bool emptyWhenMissing = false;
 
 	constexpr ObjectOptions coerce() const {
 		auto copy = *this;
@@ -35,6 +36,12 @@ struct ObjectOptions {
 	constexpr ObjectOptions loose() const {
 		auto copy = *this;
 		copy.allowUnknown = true;
+		return copy;
+	}
+
+	constexpr ObjectOptions orEmpty() const {
+		auto copy = *this;
+		copy.emptyWhenMissing = true;
 		return copy;
 	}
 };
@@ -137,7 +144,7 @@ void parseMember(Owner &owner, const Napi::Object &object, const ParseContext &c
 	if (value.IsUndefined()) {
 		if constexpr (std::meta::has_default_member_initializer(Member))
 			return;
-		else if constexpr (!AcceptsMissing<SchemaT>::value)
+		else if constexpr (!schema.acceptsMissing())
 			fail(object.Env(), fieldContext, "is required");
 	}
 
@@ -156,6 +163,9 @@ template <typename T> class ReflectedObjectSchema : public Schema<ReflectedObjec
 		static_assert(std::is_default_constructible_v<T>, "schema::object<T>() requires T to be default-constructible");
 
 		constexpr ObjectOptions defaults = detail::objectOptions<T>();
+
+		if (acceptsMissing() && (value.IsUndefined() || value.IsNull()))
+			return parseValue(Napi::Object::New(value.Env()), context);
 
 		Napi::Object object = detail::objectFromValue(value, context, detail::resolve(coerced, defaults.coerced), true);
 
@@ -177,6 +187,10 @@ template <typename T> class ReflectedObjectSchema : public Schema<ReflectedObjec
 			return "$";
 	}
 
+	constexpr bool acceptsMissing() const {
+		return detail::resolve(emptyWhenMissing, detail::objectOptions<T>().emptyWhenMissing);
+	}
+
 	constexpr ReflectedObjectSchema coerce() const {
 		auto copy = *this;
 		copy.coerced = detail::Setting::on;
@@ -195,8 +209,18 @@ template <typename T> class ReflectedObjectSchema : public Schema<ReflectedObjec
 		return copy;
 	}
 
+	/**
+	 * Parses a missing value (`undefined` or `null`) as an empty object, so member defaults still apply.
+	 */
+	constexpr ReflectedObjectSchema orEmpty() const {
+		auto copy = *this;
+		copy.emptyWhenMissing = detail::Setting::on;
+		return copy;
+	}
+
 	detail::Setting coerced = detail::Setting::inherit;
 	detail::Setting allowUnknown = detail::Setting::inherit;
+	detail::Setting emptyWhenMissing = detail::Setting::inherit;
 };
 
 template <typename T> constexpr ReflectedObjectSchema<T> object() {
