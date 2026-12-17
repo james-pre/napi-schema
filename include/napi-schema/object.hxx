@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <functional>
 #include <initializer_list>
+#include <map>
 #include <set>
 #include <stdexcept>
 #include <string>
@@ -33,6 +34,21 @@ inline Napi::Object objectFromValue(
 		failExpected(value, context, "an object");
 
 	return value.As<Napi::Object>();
+}
+
+inline Napi::Array ownEnumerableKeys(const Napi::Object &object) {
+	napi_value keys;
+	napi_status status = napi_get_all_property_names(
+		object.Env(),
+		object,
+		napi_key_own_only,
+		static_cast<napi_key_filter>(napi_key_enumerable | napi_key_skip_symbols),
+		napi_key_numbers_to_strings,
+		&keys
+	);
+	NAPI_THROW_IF_FAILED(object.Env(), status, Napi::Array());
+
+	return Napi::Array(object.Env(), keys);
 }
 
 inline void validateKnownFields(
@@ -104,6 +120,36 @@ template <typename Owner> class Field {
   private:
 	std::string name_;
 	ApplyFunction apply_;
+};
+
+/**
+ * Parses each own enumerable string-keyed property of a plain object with `InnerSchema`.
+ */
+template <typename InnerSchema>
+class RecordSchema
+	: public Schema<RecordSchema<InnerSchema>, std::map<std::string, typename InnerSchema::result_type>> {
+  public:
+	using inner_schema_type = InnerSchema;
+	using result_type = std::map<std::string, typename InnerSchema::result_type>;
+
+	explicit constexpr RecordSchema(InnerSchema inner) : inner(std::move(inner)) {
+	}
+
+	result_type parseValue(const Napi::Value &value, const ParseContext &context) const {
+		Napi::Object object = detail::objectFromValue(value, context, false, true);
+		Napi::Array keys = detail::ownEnumerableKeys(object);
+
+		result_type result;
+
+		for (std::uint32_t i = 0; i < keys.Length(); ++i) {
+			std::string key = keys.Get(i).As<Napi::String>().Utf8Value();
+			result.emplace(key, inner.parseAt(object.Get(key), context.child(key)));
+		}
+
+		return result;
+	}
+
+	InnerSchema inner;
 };
 
 template <typename T> class ObjectSchema : public Schema<ObjectSchema<T>, T> {
@@ -185,6 +231,10 @@ template <auto MemberPointer, typename InnerSchema> auto field(std::string name,
 	};
 
 	return Field<Owner>(std::move(name), std::move(apply));
+}
+
+template <typename InnerSchema> constexpr RecordSchema<std::decay_t<InnerSchema>> record(InnerSchema inner) {
+	return RecordSchema<std::decay_t<InnerSchema>>(std::move(inner));
 }
 
 constexpr NativeObjectSchema js_object() {

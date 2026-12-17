@@ -91,19 +91,30 @@ inline std::string typeName(const Napi::Value &value) {
 
 	return "value";
 }
+} // namespace detail
 
+/**
+ * Throws a `TypeError` whose message is the path of `context` followed by `message`.
+ */
 [[noreturn]] inline void fail(const Napi::Env &env, const ParseContext &context, const std::string &message) {
 	throw Napi::TypeError::New(env, context.path + " " + message);
 }
 
+/**
+ * Throws a `TypeError` saying the value at `context` must be `expected`, followed by the value's type.
+ */
 [[noreturn]] inline void failExpected(
 	const Napi::Value &value,
 	const ParseContext &context,
 	std::string_view expected
 ) {
 	throw Napi::TypeError::New(
-		value.Env(), context.path + " must be " + std::string(expected) + ", got " + typeName(value)
+		value.Env(), context.path + " must be " + std::string(expected) + ", got " + detail::typeName(value)
 	);
 }
+
+namespace detail {
+using schema::fail;
+using schema::failExpected;
 } // namespace detail
 } // namespace schema

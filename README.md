@@ -64,6 +64,7 @@ Parse errors are thrown as a JS `TypeError` naming the path of the offending val
 | `js_object()` | `Napi::Object` | an object |
 | `js_value()` | `Napi::Value` | anything |
 | `array(schema)` | `std::vector` | an array |
+| `record(schema)` | `std::map<std::string, T>` | an object, parsing each own enumerable property |
 | `variant(schemas...)` | `std::variant` | a value matching any of the schemas, tried in order |
 | `object<T>({fields...})` | `T` | an object with the fields |
 | `lazy(getter)` | the getter's schema's result | what the getter's schema accepts, for recursive schemas |
@@ -84,6 +85,28 @@ Positional arguments are parsed with `schema::argument`, which reports errors un
 std::string spec = schema::argument(info, 0, "spec", schema::string());
 std::string target = schema::argument(info, 1, "target", schema::string().defaultTo("HEAD"));
 // spec must be a string, got number
+```
+
+Custom schemas derive from `schema::Schema<Derived, Result>`, define `parseValue`, and report errors with `schema::fail` and `schema::failExpected`:
+
+```cpp
+class ObjectIdSchema : public schema::Schema<ObjectIdSchema, git_oid>
+{
+public:
+	git_oid parseValue(const Napi::Value &value, const schema::ParseContext &context) const
+	{
+		if (!value.IsString())
+			schema::failExpected(value, context, "an object id");
+		// $.target must be an object id, got number
+
+		git_oid id;
+		if (git_oid_fromstr(&id, value.As<Napi::String>().Utf8Value().c_str()) != 0)
+			schema::fail(value.Env(), context, "must be a full object id");
+		// $.target must be a full object id
+
+		return id;
+	}
+};
 ```
 
 ## Temporal
